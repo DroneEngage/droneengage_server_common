@@ -242,7 +242,7 @@ dependencies = [
 
 [[package]]
 name = "droneengage_server_common"
-version = "2.0.1"
+version = "2.0.2"
 dependencies = [
  "base64",
  "bcrypt",

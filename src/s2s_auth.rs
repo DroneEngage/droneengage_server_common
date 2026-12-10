@@ -87,9 +87,31 @@ pub fn hmac_with(p_secret: &str, p_nonce: &str) -> String {
     STANDARD.encode(v_mac.finalize().into_bytes())
 }
 
+/// Ed25519 signature of arbitrary bytes.
+pub fn sign_bytes_with(p_key: &SigningKey, p_bytes: &[u8]) -> Signature {
+    p_key.sign(p_bytes)
+}
+
+/// Verifies an Ed25519 signature of arbitrary bytes.
+pub fn verify_bytes_with(p_key: &VerifyingKey, p_bytes: &[u8], p_signature: &Signature) -> bool {
+    p_key.verify_strict(p_bytes, p_signature).is_ok()
+}
+
+/// Verifies a base64 Ed25519 signature of arbitrary bytes. Like Node's
+/// Buffer.from(x, 'base64'), padding is optional for this handshake field.
+pub fn verify_base64_bytes_with(p_key: &VerifyingKey, p_bytes: &[u8], p_signature_base64: &str) -> bool {
+    let Ok(v_bytes) = STANDARD_LENIENT.decode(p_signature_base64.trim()) else {
+        return false;
+    };
+    let Ok(v_signature) = Signature::from_slice(&v_bytes) else {
+        return false;
+    };
+    verify_bytes_with(p_key, p_bytes, &v_signature)
+}
+
 /// Ed25519 signature of the nonce, base64.
 pub fn sign_with(p_key: &SigningKey, p_nonce: &str) -> String {
-    STANDARD.encode(p_key.sign(p_nonce.as_bytes()).to_bytes())
+    STANDARD.encode(sign_bytes_with(p_key, p_nonce.as_bytes()).to_bytes())
 }
 
 /// Creates p_path with mode 0600 (writeFileSync(path, data, {mode: 0o600})).
@@ -325,13 +347,7 @@ impl S2sAuth {
             );
             return false;
         }
-        let Ok(v_bytes) = STANDARD_LENIENT.decode(js_to_string(v_sig).trim()) else {
-            return false;
-        };
-        let Ok(v_sig) = Signature::from_slice(&v_bytes) else {
-            return false;
-        };
-        v_key.verify_strict(p_nonce.as_bytes(), &v_sig).is_ok()
+        verify_base64_bytes_with(v_key, p_nonce.as_bytes(), &js_to_string(v_sig))
     }
 
     /// Verifies a base64 HMAC response in constant time (fn_verifyHmac).
